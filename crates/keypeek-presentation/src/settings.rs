@@ -264,6 +264,10 @@ pub struct Settings {
     pub visible_layers: LayerMask,
     pub theme: ThemeSettings,
     pub legend_mode: LegendMode,
+    pub working_mode: bool,
+    pub working_fade_delay_secs: u32,
+    pub working_fade_duration_secs: u32,
+    pub working_hotkey: String,
 }
 
 impl Default for Settings {
@@ -282,6 +286,10 @@ impl Default for Settings {
             visible_layers: LayerMask::ALL,
             theme: ThemeSettings::default(),
             legend_mode: LegendMode::Stacked,
+            working_mode: false,
+            working_fade_delay_secs: 10,
+            working_fade_duration_secs: 5,
+            working_hotkey: "Ctrl+Alt+K".to_string(),
         }
     }
 }
@@ -289,6 +297,9 @@ impl Default for Settings {
 impl Settings {
     /// Upper bound for `activation_delay`, shared with the settings UI.
     pub const MAX_ACTIVATION_DELAY_MS: u32 = 3_000;
+    pub const MIN_WORKING_FADE_DELAY_SECS: u32 = 3;
+    pub const MAX_WORKING_FADE_DELAY_SECS: u32 = 600;
+    pub const MAX_WORKING_FADE_DURATION_SECS: u32 = 600;
 
     pub fn config_file_path() -> Option<PathBuf> {
         FileSettingsStore::default_config_path()
@@ -326,6 +337,16 @@ impl Settings {
         }
         section.set("font_color", self.theme.font_color.to_string());
         section.set("legend_mode", self.legend_mode.to_string());
+        section.set("working_mode", self.working_mode.to_string());
+        section.set(
+            "working_fade_delay_secs",
+            self.working_fade_delay_secs.to_string(),
+        );
+        section.set(
+            "working_fade_duration_secs",
+            self.working_fade_duration_secs.to_string(),
+        );
+        section.set("working_hotkey", self.working_hotkey.clone());
         conf
     }
 
@@ -387,6 +408,25 @@ impl Settings {
         if let Some(val) = section.get("legend_mode") {
             if let Ok(parsed) = val.parse() {
                 s.legend_mode = parsed;
+            }
+        }
+        if let Some(val) = section.get("working_mode") {
+            s.working_mode = val.parse().unwrap_or(s.working_mode);
+        }
+        if let Some(val) = section.get("working_fade_delay_secs") {
+            let parsed = val.parse::<u32>().unwrap_or(s.working_fade_delay_secs);
+            s.working_fade_delay_secs = parsed.clamp(
+                Self::MIN_WORKING_FADE_DELAY_SECS,
+                Self::MAX_WORKING_FADE_DELAY_SECS,
+            );
+        }
+        if let Some(val) = section.get("working_fade_duration_secs") {
+            let parsed = val.parse::<u32>().unwrap_or(s.working_fade_duration_secs);
+            s.working_fade_duration_secs = parsed.min(Self::MAX_WORKING_FADE_DURATION_SECS);
+        }
+        if let Some(val) = section.get("working_hotkey") {
+            if !val.trim().is_empty() {
+                s.working_hotkey = val.trim().to_string();
             }
         }
         Some(s)
@@ -531,6 +571,10 @@ mod tests {
             legend_mode: LegendMode::SingleLive,
             ..Default::default()
         };
+        original.working_mode = true;
+        original.working_fade_delay_secs = 12;
+        original.working_fade_duration_secs = 7;
+        original.working_hotkey = "Ctrl+Shift+K".to_string();
         original.theme.font_color = ThemeColor::new(10, 20, 30, 40);
         original.theme.layer_colors[0] = ThemeColor::new(50, 60, 70, 80);
 
@@ -538,6 +582,32 @@ mod tests {
         let loaded = Settings::from_ini_str(&ini_text).expect("should parse ini");
 
         assert_eq!(original, loaded);
+    }
+
+    #[test]
+    fn test_legacy_ini_uses_working_mode_defaults() {
+        let settings = Settings::from_ini_str("[settings]\nsize=75\n")
+            .expect("legacy settings should still parse");
+        assert!(!settings.working_mode);
+        assert_eq!(settings.working_fade_delay_secs, 10);
+        assert_eq!(settings.working_fade_duration_secs, 5);
+        assert_eq!(settings.working_hotkey, "Ctrl+Alt+K");
+    }
+
+    #[test]
+    fn test_working_mode_fade_settings_are_clamped_when_loaded() {
+        let settings = Settings::from_ini_str(
+            "[settings]\nworking_fade_delay_secs=1\nworking_fade_duration_secs=900\n",
+        )
+        .expect("working mode settings should parse");
+        assert_eq!(
+            settings.working_fade_delay_secs,
+            Settings::MIN_WORKING_FADE_DELAY_SECS
+        );
+        assert_eq!(
+            settings.working_fade_duration_secs,
+            Settings::MAX_WORKING_FADE_DURATION_SECS
+        );
     }
 
     #[test]

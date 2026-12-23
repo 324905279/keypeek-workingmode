@@ -14,6 +14,7 @@ pub struct OverlayView<'a> {
     pub size: f32,
     pub hit_test_enabled: bool,
     pub pinned_layer: Option<usize>,
+    pub opacity: f32,
 }
 
 impl<'a> OverlayView<'a> {
@@ -31,6 +32,7 @@ impl<'a> OverlayView<'a> {
             size,
             hit_test_enabled,
             pinned_layer: None,
+            opacity: 1.0,
         }
     }
 
@@ -40,10 +42,15 @@ impl<'a> OverlayView<'a> {
         self
     }
 
+    pub fn with_opacity(mut self, opacity: f32) -> Self {
+        self.opacity = opacity.clamp(0.0, 1.0);
+        self
+    }
+
     /// Renders the overlay keys into the provided UI.
     pub fn show(self, ui: &mut egui::Ui) -> egui::Response {
         let pinned = self.pinned_layer.or_else(|| self.editor.pinned_layer());
-        draw_overlay_keys_with_pinned(
+        draw_overlay_keys_with_opacity(
             ui,
             self.keyboard,
             self.editor,
@@ -51,6 +58,7 @@ impl<'a> OverlayView<'a> {
             self.size,
             self.hit_test_enabled,
             pinned,
+            self.opacity,
         )
     }
 }
@@ -86,7 +94,31 @@ pub fn draw_overlay_keys_with_pinned(
     hit_test_enabled: bool,
     pinned: Option<usize>,
 ) -> egui::Response {
-    let style = KeyPaintStyle::from_settings(settings).with_unit(size);
+    draw_overlay_keys_with_opacity(
+        ui,
+        keyboard,
+        editor,
+        settings,
+        size,
+        hit_test_enabled,
+        pinned,
+        1.0,
+    )
+}
+
+fn draw_overlay_keys_with_opacity(
+    ui: &mut egui::Ui,
+    keyboard: &Keyboard,
+    editor: &mut EditorState,
+    settings: &Settings,
+    size: f32,
+    hit_test_enabled: bool,
+    pinned: Option<usize>,
+    opacity: f32,
+) -> egui::Response {
+    let style = KeyPaintStyle::from_settings(settings)
+        .with_unit(size)
+        .with_opacity(opacity);
 
     let layout = keyboard.layout();
     let layout_size = layout.get_dimensions();

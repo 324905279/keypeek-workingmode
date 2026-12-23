@@ -55,6 +55,7 @@ fn create_icon() -> Icon {
 fn build_tray_icon() -> TrayIcon {
     let menu = Menu::new();
     menu.append_items(&[
+        &MenuItem::with_id("working_mode", "Working mode", true, None),
         &MenuItem::with_id("settings", "Settings…", true, None),
         &PredefinedMenuItem::separator(),
         &MenuItem::with_id("quit", "Quit", true, None),
@@ -76,13 +77,18 @@ fn build_tray_icon() -> TrayIcon {
     builder.build().unwrap()
 }
 
-pub fn create_tray_icon(on_settings: Arc<dyn Fn() + Send + Sync>) -> Tray {
+pub fn create_tray_icon(
+    on_settings: Arc<dyn Fn() + Send + Sync>,
+    on_working_mode: Arc<dyn Fn() + Send + Sync>,
+) -> Tray {
     thread::spawn({
         let on_settings = on_settings.clone();
+        let on_working_mode = on_working_mode.clone();
         move || {
             while let Ok(event) = MenuEvent::receiver().recv() {
                 match event.id.0.as_str() {
                     "settings" => on_settings(),
+                    "working_mode" => on_working_mode(),
                     "quit" => process::exit(0),
                     _ => {}
                 }

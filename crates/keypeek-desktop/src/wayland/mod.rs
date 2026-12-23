@@ -166,15 +166,32 @@ pub fn run(
 
     let ui_wake = UiWake::new(Arc::new(move || ping.ping()));
     let settings_requested = Arc::new(AtomicBool::new(false));
-    let tray_icon = super::tray::create_tray_icon({
-        let settings_requested = settings_requested.clone();
-        let ui_wake = ui_wake.clone();
-        Arc::new(move || {
-            settings_requested.store(true, Ordering::Relaxed);
-            ui_wake.request_repaint();
-        })
-    });
-    let app = DesktopOverlayApp::new(settings_requested, ui_wake, settings_store, devices);
+    let working_mode_toggle_requested = Arc::new(AtomicBool::new(false));
+    let tray_icon = super::tray::create_tray_icon(
+        {
+            let settings_requested = settings_requested.clone();
+            let ui_wake = ui_wake.clone();
+            Arc::new(move || {
+                settings_requested.store(true, Ordering::Relaxed);
+                ui_wake.request_repaint();
+            })
+        },
+        {
+            let toggle_requested = working_mode_toggle_requested.clone();
+            let ui_wake = ui_wake.clone();
+            Arc::new(move || {
+                toggle_requested.fetch_xor(true, Ordering::Relaxed);
+                ui_wake.request_repaint();
+            })
+        },
+    );
+    let app = DesktopOverlayApp::new(
+        settings_requested,
+        working_mode_toggle_requested,
+        ui_wake,
+        settings_store,
+        devices,
+    );
 
     let mut state = WaylandApp {
         registry_state: RegistryState::new(&globals),

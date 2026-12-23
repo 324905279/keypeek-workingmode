@@ -127,6 +127,10 @@ KeyPeek will read layout and keymap directly from the device for ZMK without req
 
 While the settings window is open, clicking any key on the overlay opens the key editor. From there keycodes and behaviors can be selected from categorized lists or found using the search bar. You can switch between layers using the buttons at the top of the editor or click another key on the overlay to change the selection. Key changes are sent directly to the keyboard over the connection.
 
+### Working mode
+
+Enable **Working mode** from the desktop app's tray menu or Settings to keep the overlay click-through while you work in other applications. After each keyboard press, the layout appears at 80% opacity, stays at that opacity for the configured delay, and then fades out over the configured duration. Each new press restarts the timer. The default hotkey is `Ctrl+Alt+K`; it can be changed in Settings. On Linux Wayland sessions, use the tray menu because global hotkeys are not available.
+
 # Support
 
 If you're enjoying KeyPeek, I'd be truly grateful for your support!
