@@ -21,7 +21,7 @@ pub fn clear_color(is_any_window_open: bool) -> egui::Rgba {
 /// mouse passthrough, and native file dialogs.
 pub struct DesktopOverlayApp {
     pub(super) settings_requested: Arc<AtomicBool>,
-    pub(super) working_mode_toggle_requested: Arc<AtomicBool>,
+    pub working_mode_toggle_requested: Arc<AtomicBool>,
     pub core: KeyPeekAppCore,
     pub(super) file_dialog: egui_file_dialog::FileDialog,
     pub(super) mouse_passthrough: Option<bool>,

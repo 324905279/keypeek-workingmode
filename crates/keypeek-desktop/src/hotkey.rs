@@ -90,9 +90,7 @@ fn parse_hotkey(value: &str) -> Result<ParsedHotkey, String> {
 
 #[cfg(target_os = "windows")]
 fn windows_hotkey_loop(config_rx: mpsc::Receiver<String>, toggle_requested: Arc<AtomicBool>) {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN,
-    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey};
     use windows::Win32::UI::WindowsAndMessaging::{PeekMessageW, MSG, PM_REMOVE, WM_HOTKEY};
 
     const HOTKEY_ID: i32 = 0x4B50;
