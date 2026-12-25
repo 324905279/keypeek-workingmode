@@ -1,5 +1,6 @@
 //! Pure in-memory keyboard domain aggregate and layout switching state machine.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use web_time::Instant;
@@ -19,6 +20,7 @@ pub struct KeyboardDomain {
     matrix: Mutex<KeyMatrix>,
     layer_state: Mutex<u32>,
     default_layer_state: Mutex<u32>,
+    key_press_count: AtomicUsize,
     visibility: Mutex<VisibilityStateMachine>,
 }
 
@@ -37,6 +39,7 @@ impl KeyboardDomain {
             matrix: Mutex::new(matrix),
             layer_state: Mutex::new(0),
             default_layer_state: Mutex::new(0),
+            key_press_count: AtomicUsize::new(0),
             visibility: Mutex::new(VisibilityStateMachine::new(config, Instant::now())),
         }
     }
@@ -56,7 +59,14 @@ impl KeyboardDomain {
         if let Ok(mut mat) = self.matrix.lock() {
             mat.set_pressed(row, col, pressed);
         }
+        if pressed {
+            self.key_press_count.fetch_add(1, Ordering::Relaxed);
+        }
         self.visibility.lock().unwrap().is_visible(now)
+    }
+
+    pub fn key_press_count(&self) -> usize {
+        self.key_press_count.load(Ordering::Relaxed)
     }
 
     pub fn layer_info(&self, index: usize) -> Option<LayerInfo> {

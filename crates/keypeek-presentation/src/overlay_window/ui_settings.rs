@@ -180,7 +180,7 @@ impl DesktopOverlayApp {
     pub(super) fn draw_settings_window(&mut self, ctx: &egui::Context, host: &mut dyn OverlayHost) {
         let mut open = self.ui.settings_visible;
 
-        let settings_window_size = egui::vec2(450.0, 700.0);
+        let settings_window_size = egui::vec2(450.0, 820.0);
         let settings_window_pos = ctx.viewport_rect().center() - settings_window_size * 0.5;
 
         Window::new("KeyPeek Settings")
@@ -303,6 +303,54 @@ impl DesktopOverlayApp {
                                 );
                             ui.end_row();
                         });
+                });
+
+                titled_group(ui, "Working mode", |ui| {
+                    egui::Grid::new("working_mode_grid")
+                        .num_columns(2)
+                        .striped(true)
+                        .spacing([20.0, 10.0])
+                        .show(ui, |ui| {
+                            ui.label("Enabled");
+                            ui.checkbox(&mut self.settings.draft.working_mode, "Working mode");
+                            ui.end_row();
+
+                            ui.label("Delay before fading");
+                            ui.add(
+                                egui::DragValue::new(
+                                    &mut self.settings.draft.working_fade_delay_secs,
+                                )
+                                .range(
+                                    Settings::MIN_WORKING_FADE_DELAY_SECS
+                                        ..=Settings::MAX_WORKING_FADE_DELAY_SECS,
+                                )
+                                .suffix(" sec"),
+                            );
+                            ui.end_row();
+
+                            ui.label("Fade duration");
+                            ui.add(
+                                egui::DragValue::new(
+                                    &mut self.settings.draft.working_fade_duration_secs,
+                                )
+                                .range(0..=Settings::MAX_WORKING_FADE_DURATION_SECS)
+                                .suffix(" sec"),
+                            );
+                            ui.end_row();
+
+                            ui.label("Toggle hotkey");
+                            ui.text_edit_singleline(&mut self.settings.draft.working_hotkey);
+                            ui.end_row();
+                        });
+                    ui.small(
+                        "Format: Ctrl+Alt+K. The overlay appears after a key press, resets on each press, and fades out.",
+                    );
+                    #[cfg(target_os = "linux")]
+                    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+                        ui.small(
+                            "Global hotkeys are unavailable in this Wayland session. Use the tray menu.",
+                        );
+                    }
                 });
 
                 titled_group(ui, "Theme", |ui| {

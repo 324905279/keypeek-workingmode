@@ -156,6 +156,10 @@ impl Keyboard {
         self.domain.is_key_pressed(row, col)
     }
 
+    pub fn key_press_count(&self) -> usize {
+        self.domain.key_press_count()
+    }
+
     pub fn is_shift_held(&self) -> bool {
         self.domain.is_shift_held()
     }

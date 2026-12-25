@@ -18,6 +18,22 @@ pub struct KeyColors {
 }
 
 impl KeyColors {
+    fn with_opacity(mut self, opacity: f32) -> Self {
+        fn scale_alpha(color: egui::Color32, opacity: f32) -> egui::Color32 {
+            egui::Color32::from_rgba_unmultiplied(
+                color.r(),
+                color.g(),
+                color.b(),
+                (color.a() as f32 * opacity).round() as u8,
+            )
+        }
+
+        self.fill = scale_alpha(self.fill, opacity);
+        self.border = scale_alpha(self.border, opacity);
+        self.font = scale_alpha(self.font, opacity);
+        self
+    }
+
     /// Creates a color palette for a pressed key.
     pub fn pressed(bg: egui::Color32, font: egui::Color32, unit: f32) -> Self {
         Self {
@@ -106,6 +122,7 @@ pub struct KeyPaintStyle {
     pub live_legends: bool,
     /// Scale text down to fit before truncating.
     pub auto_fit_before_ellipsis: bool,
+    pub opacity: f32,
     /// Color theme settings.
     pub theme: ThemeSettings,
 }
@@ -118,6 +135,7 @@ impl KeyPaintStyle {
             single_legend: settings.legend_mode != LegendMode::Stacked,
             live_legends: settings.legend_mode == LegendMode::SingleLive,
             auto_fit_before_ellipsis: settings.auto_fit_before_ellipsis,
+            opacity: 1.0,
             theme: settings.theme.clone(),
         }
     }
@@ -125,6 +143,11 @@ impl KeyPaintStyle {
     /// Sets the key unit size in pixels.
     pub fn with_unit(mut self, unit: f32) -> Self {
         self.unit = unit;
+        self
+    }
+
+    pub fn with_opacity(mut self, opacity: f32) -> Self {
+        self.opacity = opacity.clamp(0.0, 1.0);
         self
     }
 
@@ -151,32 +174,33 @@ impl KeyPaintStyle {
         let mut background_color: egui::Color32 = self.theme.layer_color(layer).into();
         let mut font_color: egui::Color32 = self.theme.font_color.into();
 
-        if pressed {
-            return KeyColors::pressed(background_color, font_color, unit);
-        }
+        let colors = if pressed {
+            KeyColors::pressed(background_color, font_color, unit)
+        } else {
+            if kind == KeycodeKind::Special {
+                background_color = background_color.lerp_to_gamma(BLACK, 0.6);
+            } else if kind == KeycodeKind::Modifier {
+                background_color = background_color.lerp_to_gamma(BLACK, 0.3);
+            }
 
-        if kind == KeycodeKind::Special {
-            background_color = background_color.lerp_to_gamma(BLACK, 0.6);
-        } else if kind == KeycodeKind::Modifier {
-            background_color = background_color.lerp_to_gamma(BLACK, 0.3);
-        }
+            let mut border_color = background_color.lerp_to_gamma(BLACK, 0.2);
+            if desaturate && layer != 0 {
+                let layer0_color: egui::Color32 = self.theme.layer_colors[0].into();
+                background_color = background_color.lerp_to_gamma(layer0_color, DESATURATE_FACTOR);
+                border_color = border_color.lerp_to_gamma(layer0_color, DESATURATE_FACTOR);
+                font_color = font_color.gamma_multiply(1.0 - DESATURATE_FACTOR);
+            }
 
-        let mut border_color = background_color.lerp_to_gamma(BLACK, 0.2);
-        if desaturate && layer != 0 {
-            let layer0_color: egui::Color32 = self.theme.layer_colors[0].into();
-            background_color = background_color.lerp_to_gamma(layer0_color, DESATURATE_FACTOR);
-            border_color = border_color.lerp_to_gamma(layer0_color, DESATURATE_FACTOR);
-            font_color = font_color.gamma_multiply(1.0 - DESATURATE_FACTOR);
-        }
-
-        KeyColors {
-            fill: background_color,
-            border: border_color,
-            border_thickness: 1.0,
-            font: font_color,
-            invalid: false,
-            pressed: false,
-        }
+            KeyColors {
+                fill: background_color,
+                border: border_color,
+                border_thickness: 1.0,
+                font: font_color,
+                invalid: false,
+                pressed: false,
+            }
+        };
+        colors.with_opacity(self.opacity)
     }
 }
 

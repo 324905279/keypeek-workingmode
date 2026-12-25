@@ -21,6 +21,7 @@ impl OverlayHost for EframeHost<'_> {
 struct EframeApp {
     app: DesktopOverlayApp,
     _tray: super::tray::Tray,
+    hotkey: super::hotkey::GlobalHotkey,
     // Undecorated transparent windows don't reliably honor `with_maximized`, so we
     // size to the monitor explicitly once known. Linux never WM-maximizes at all,
     // since Mutter drops always-on-top on a maximized window.
@@ -43,6 +44,7 @@ impl eframe::App for EframeApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.hotkey.update(&self.app.settings.active.working_hotkey);
 
         // Re-assert always-on-top now that the window is mapped (see field docs).
         #[cfg(target_os = "linux")]
@@ -208,23 +210,45 @@ fn run_inner(
             let ctx = cc.egui_ctx.clone();
             let ui_wake = UiWake::new(Arc::new(move || ctx.request_repaint()));
             let settings_requested = Arc::new(AtomicBool::new(false));
-            let tray_icon = super::tray::create_tray_icon({
-                let settings_requested = settings_requested.clone();
-                let ui_wake = ui_wake.clone();
-                Arc::new(move || {
-                    settings_requested.store(true, Ordering::Relaxed);
-                    ui_wake.request_repaint();
-                })
-            });
+            let working_mode_toggle_requested = Arc::new(AtomicBool::new(false));
+            let tray_icon = super::tray::create_tray_icon(
+                {
+                    let settings_requested = settings_requested.clone();
+                    let ui_wake = ui_wake.clone();
+                    Arc::new(move || {
+                        settings_requested.store(true, Ordering::Relaxed);
+                        ui_wake.request_repaint();
+                    })
+                },
+                {
+                    let toggle_requested = working_mode_toggle_requested.clone();
+                    let ui_wake = ui_wake.clone();
+                    Arc::new(move || {
+                        toggle_requested.fetch_xor(true, Ordering::Relaxed);
+                        ui_wake.request_repaint();
+                    })
+                },
+            );
 
             let mut fonts = egui::FontDefinitions::default();
             add_phosphor_to_fonts(&mut fonts);
             cc.egui_ctx.set_fonts(fonts);
 
-            let app = DesktopOverlayApp::new(settings_requested, ui_wake, settings_store, devices);
+            let app = DesktopOverlayApp::new(
+                settings_requested,
+                working_mode_toggle_requested,
+                ui_wake,
+                settings_store,
+                devices,
+            );
+            let hotkey = super::hotkey::GlobalHotkey::start(
+                app.settings.active.working_hotkey.clone(),
+                app.working_mode_toggle_requested.clone(),
+            );
             Ok(Box::new(EframeApp {
                 app,
                 _tray: tray_icon,
+                hotkey,
                 #[cfg(any(target_os = "macos", target_os = "linux"))]
                 sized_to_monitor: false,
                 #[cfg(target_os = "linux")]
